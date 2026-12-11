@@ -49,19 +49,19 @@ The minisign envelope closes this: the signing key never touches CI, never touch
 These are the assumptions a consumer of the feed must accept. If any of them fails, the feed's guarantees do not hold.
 
 - **Embedded key, not fetched key.** Clients trust the maintainer's ed25519 public key as distributed **embedded in the prompt-shield package** (in source code or a pinned config asset). The key MUST NOT be fetched from the CDN at runtime — that would defeat the entire signing layer.
-- **Offline signing key.** The maintainer's private key is held offline. CI, GitHub Actions, the publish workflow, and the CDN never see it. The **daily** regeneration produces an unsigned `signatures.json`; the maintainer pulls, verifies, signs locally, and pushes the detached `.minisig` in a follow-up commit.
+- **Offline signing key.** The maintainer's private key is held offline. CI, GitHub Actions, the publish workflow, and the CDN never see it. The regeneration step produces an unsigned `signatures.json`; the maintainer pulls, verifies, signs locally, and pushes the detached `.minisig` in a follow-up commit.
 - **Key rotation is not yet specified.** v0.6.0-alpha has no documented rotation procedure. This is a known gap. v0.7.0 will spec the rotation flow (likely: dual-key window, embedded next-key, advance notice in `HISTORY.md`). Until then, treat a key compromise as a hard reset event requiring a coordinated client update.
 
-### 4a. Why daily, not hourly
+### 4a. Why signing is manual, not automatic
 
-The README's tagline says "AV-update-like," and AV vendors publish hourly or faster. We deliberately ship at a slower cadence because the signing model demands it:
+AV vendors publish hourly or faster. We publish at a slower, manual cadence because the signing model demands it:
 
 - The maintainer's private key cannot live in CI. If it did, any GitHub Actions compromise (a malicious workflow, a leaked PAT, a supply-chain attack on an `actions/*` runner image) becomes a feed-poisoning attack.
 - Therefore signing happens on a human's machine, with a human in the loop.
-- A human cannot reliably sign once an hour, 24×7. They can reliably sign once a day.
+- A human cannot reliably sign on an automated 24×7 schedule; signing happens when the maintainer publishes a genuine update, not on a clock.
 - Publishing unsigned content at a faster cadence would technically be "fresher" but consumer clients are required to reject unsigned data — so the user-visible cadence is still bounded by signing frequency. We choose to be honest in the metadata.
 
-**The migration path is Sigstore Cosign (planned v0.7.0).** Sigstore enables *keyless* signing using GitHub Actions OIDC tokens, with a public transparency log replacing the private-key trust root. There is no long-lived key to compromise. Once v0.7.0 ships, the cron moves to hourly (or faster) and this constraint disappears. The schema, fetch URL, and client-side verifier are designed to coexist with both minisign and Sigstore so the migration is non-breaking.
+**A Sigstore Cosign migration was considered for v0.7.0, but it is not a clear win and is under review.** Sigstore supports *keyless* signing via GitHub Actions OIDC. To be precise about what that buys: it does **not** remove the trust root, it **relocates** it — from a single pinned ed25519 key to GitHub OIDC + Fulcio + a rotating Sigstore trust root — and it makes the CI signing identity itself a signing authority, which is exactly the GitHub-Actions-compromise surface described above. A Rekor transparency-log entry makes tampering *auditable after the fact*, not *prevented*. The schema, fetch URL, and client-side verifier are designed so a second signature scheme — or an additive Rekor audit trail that keeps the existing ed25519 key as the trust root — can be added without breaking existing consumers. The present constraint on refresh cadence is the non-deterministic build, not the signing model.
 - **Trust the contributor PR review.** Every signature is a regex or substring someone else wrote. We rely on PR review to catch overly-broad patterns before they merge. The schema's `confidence` field and the closed-enum categories are guardrails, not proofs.
 
 ---
