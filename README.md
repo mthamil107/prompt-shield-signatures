@@ -1,6 +1,6 @@
 # prompt-shield-signatures
 
-> **Federated threat-intel feed for prompt-injection defense — open-source signatures, ed25519-signed, refreshed daily. Like AV updates, but for LLMs.**
+> **Federated threat-intel feed for prompt-injection defense — open-source, CC0 signatures, ed25519-signed and independently verifiable. Like AV signatures, but open.**
 
 ![License](https://img.shields.io/badge/code-Apache--2.0-blue)
 ![Data License](https://img.shields.io/badge/data-CC0-success)
@@ -13,11 +13,11 @@
 
 ## What this is
 
-This repository publishes a public, **CC0-licensed**, **ed25519-signed** list of known prompt-injection attack patterns. Clients (the [prompt-shield](https://github.com/mthamil107/prompt-shield) firewall, and anyone else who wants to consume the feed) fetch the merged JSON file daily, verify the minisign signature against the maintainer's pinned public key, and apply every entry as a detection rule.
+This repository publishes a public, **CC0-licensed**, **ed25519-signed** list of known prompt-injection attack patterns. Clients (the [prompt-shield](https://github.com/mthamil107/prompt-shield) firewall, and anyone else who wants to consume the feed) fetch the merged JSON file, verify the minisign signature against the maintainer's pinned public key, and apply every entry as a detection rule.
 
-It is the **first open-source federated threat-intel feed for LLM defense**. Existing commercial offerings (Lakera, ProtectAI, Cisco) deliberately keep their attack-pattern catalogs proprietary — that catalog *is* their business model. We think the right model for the broader ecosystem is the one anti-virus eventually settled on: shared, signed, regularly-refreshed signatures, with each adopter contributing back.
+It is an **open** federated threat-intel feed for LLM defense. Existing commercial offerings (Lakera, ProtectAI, Cisco) keep their attack-pattern catalogs proprietary — that catalog *is* their business model. The model here is the one anti-virus eventually settled on: shared, signed signatures that each adopter can verify and contribute back to.
 
-> **Why daily, not hourly?** Signing requires the maintainer's offline private key — CI never sees it. A daily cadence keeps every published `signatures.json` verifiable; an hourly cadence would either publish unsigned content or force the key into CI. **v0.7.0 migrates to [Sigstore Cosign](https://www.sigstore.dev/) keyless signing, which lifts this constraint** — at which point we move to hourly. See [`THREAT-MODEL.md`](THREAT-MODEL.md) for the full reasoning.
+> **Refresh cadence.** Signing uses the maintainer's offline private key — CI never sees it — so the feed is rebuilt and re-signed **manually** (`workflow_dispatch` plus a local signing step), not on an automatic schedule. This keeps every published `signatures.json` verifiable rather than risking an unsigned or stale-signature publish. **v0.7.0 migrates to [Sigstore Cosign](https://www.sigstore.dev/) keyless signing**, which moves the key into OIDC so CI can sign unattended and a scheduled refresh becomes safe. See [`THREAT-MODEL.md`](THREAT-MODEL.md) for the full reasoning.
 
 The mechanics are old and boring on purpose: a flat file on a CDN, a detached minisign signature, and a fetch-and-verify loop. There is nothing novel in the *delivery*; the novelty is that the *data* is open.
 
@@ -83,7 +83,7 @@ Required fields: `id`, `type`, `pattern`, `category`, `severity`, `attack_class`
 2. **Add** a single file at `v1/source/sig-NNNN.yml`, using the next free 4-digit ID. CI rejects duplicates and gaps don't matter — pick the next integer.
 3. **Open a PR.** The PR body should explain how you observed the attack (a paper, a probe ID, a reproducer prompt, a screenshot — anything an auditor could follow).
 4. **CI validates** against the JSON Schema, compiles every `regex` pattern, and checks for ID collisions and exact-`pattern` duplicates.
-5. **On merge**, the publish workflow regenerates `v1/signatures.json` on a daily schedule (12:00 UTC). The maintainer signs the regenerated artifact **offline** and pushes `v1/signatures.json.minisig` in a follow-up commit.
+5. **On merge**, the maintainer triggers the publish workflow (`workflow_dispatch`) to regenerate `v1/signatures.json`, signs the regenerated artifact **offline**, and pushes `v1/signatures.json.minisig` in a follow-up commit. (The automatic schedule is disabled until v0.7.0 keyless signing — see the refresh-cadence note above.)
 6. **Licensing:** by opening a PR you agree your contribution is released under CC0. See [`LICENSES.md`](./LICENSES.md) for full text.
 
 ---
