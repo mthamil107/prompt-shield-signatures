@@ -1,14 +1,17 @@
 name: publish
 
 on:
-  # Manual-only for v0.6.0-alpha. The auto-daily cron was disabled after we
-  # discovered it created signature-lag loops: every CI rebuild bumps
-  # generated_at (now sourced from git commit time, but bot-pushed commits
-  # still produce a new commit time → new generated_at → maintainer's
-  # signature stale until they re-sign). For an alpha with offline signing
-  # and zero contributor PRs in flight, manual rebuild via workflow_dispatch
-  # is the honest cadence. v0.7.0 (Sigstore Cosign keyless signing) re-enables
-  # the cron because the key lives in OIDC, not the maintainer's laptop.
+  # Manual-only for v0.6.0-alpha, and deliberately so — not because of a
+  # technical limit. The build is byte-reproducible: `generated_at` is
+  # derived from the git commit time of v1/source/ (not wall-clock), file
+  # order is sorted, and the JSON is emitted with sort_keys and LF endings,
+  # so rebuilding with no source change yields identical bytes and the
+  # "commit if changed" step below is a no-op. A scheduled cron would
+  # therefore only ever produce no-op runs: the feed changes when the
+  # maintainer adds signatures, not on a clock. When source signatures do
+  # change, the rebuilt feed must be re-signed offline (the private key never
+  # enters CI — see THREAT-MODEL.md), which is a human-in-the-loop step by
+  # design. workflow_dispatch is the honest trigger for that workflow.
   workflow_dispatch:
 
 permissions:

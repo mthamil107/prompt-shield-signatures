@@ -1,0 +1,14 @@
+# Line-ending policy.
+#
+# v1/signatures.json is signed byte-for-byte with minisign, so its bytes
+# must be identical on every platform. Without this file, a Windows checkout
+# (core.autocrlf=true) rewrites the feed with CRLF line endings; local
+# verification then fails against the LF-signed artifact, and if the feed is
+# ever signed from that CRLF checkout every downstream client breaks, because
+# the CDN serves the LF blob. Pin all text to LF and treat the detached
+# signature as opaque binary.
+
+* text=auto eol=lf
+
+# The detached minisign signature is opaque bytes — never normalize it.
+*.minisig binary
